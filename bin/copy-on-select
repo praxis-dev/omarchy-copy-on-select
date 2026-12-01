@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Copies selected text to the clipboard as soon as it is selected.
+#
+# Wayland keeps two buffers: the selection (what is highlighted right now) and
+# the clipboard (what Ctrl+V pastes). This follows the selection and puts each
+# new one on the clipboard. An explicit copy or cut, from a menu or a key
+# combination, sets the clipboard as usual and stays until the next selection.
+#
+#   copy-on-select --watch   follow the selection until stopped
+#   copy-on-select --sync    copy the current selection once
+set -uo pipefail
+
+# Seconds the selection must stay unchanged before it is copied, so a drag or
+# Shift+arrows produces one copy at the end and not one per step.
+settle=${COPY_ON_SELECT_SETTLE:-0.3}
+
+# Set to 1 to empty the selection buffer after each copy, so a middle click
+# has nothing to paste. The text stays highlighted in most apps.
+clear=${COPY_ON_SELECT_CLEAR:-0}
+
+# Prints a buffer exactly, trailing newlines included. $1: --primary or empty.
+read_buffer() {
+  local text
+  text=$(timeout 2s wl-paste $1 --no-newline --type text 2>/dev/null; printf x)
+  printf %s "${text%x}"
+}
+
+sync() {
+  local selected current
+  selected=$(read_buffer --primary; printf x); selected=${selected%x}
+  # Nothing selected, or only spaces and line breaks: keep the clipboard.
+  [[ $selected =~ [^[:space:]] ]] || return 0
+  current=$(read_buffer ""; printf x); current=${current%x}
+  [[ $selected == "$current" ]] || printf %s "$selected" | wl-copy
+  [[ $clear == 1 ]] && wl-copy --primary --clear
+  return 0
+}
+
+watch() {
+  # wl-paste prints one line per change of the selection.
+  wl-paste --primary --watch echo | while read -r _; do
+    while read -r -t "$settle" _; do :; done
+    sync
+  done
+}
+
+case "${1:-}" in
+--watch) watch ;;
+--sync) sync ;;
+*)
+  echo "usage: copy-on-select --watch | --sync" >&2
+  exit 2
+  ;;
+esac
