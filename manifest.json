@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "praxis-dev.copy-on-select",
+  "name": "Copy on select",
+  "version": "1.0.0",
+  "author": "Igor Chesnokov",
+  "license": "MIT",
+  "description": "Copies selected text to the clipboard as soon as it is selected, with a bar icon to turn it on and off and a short message at each copy.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Widget.qml"
+  },
+  "barWidget": {
+    "displayName": "Copy on select",
+    "description": "Selected text goes to the clipboard as it is selected. Click to turn it on or off.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "enabled": true,
+      "showMessage": true,
+      "emptySelection": false
+    },
+    "schema": [
+      {
+        "key": "enabled",
+        "type": "boolean",
+        "label": "Copy selected text to the clipboard",
+        "defaultValue": true
+      },
+      {
+        "key": "showMessage",
+        "type": "boolean",
+        "label": "Show a message by the icon at each copy",
+        "defaultValue": true
+      },
+      {
+        "key": "emptySelection",
+        "type": "boolean",
+        "label": "No middle-click paste (empties the selection after each copy; some apps then drop the highlight)",
+        "defaultValue": false
+      }
+    ]
+  }
+}

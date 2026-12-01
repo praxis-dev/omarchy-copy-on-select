@@ -1,0 +1,9 @@
+{
+  "title": "Copy on select",
+  "state.on": "On",
+  "state.off": "Off",
+  "about": "Selected text goes to the clipboard as soon as you select it. A copy or cut from a menu or a key combination replaces it as usual.",
+  "turnOn": "Turn on",
+  "turnOff": "Turn off",
+  "copied": { "one": "Copied %1 character", "other": "Copied %1 characters" }
+}

@@ -6,17 +6,19 @@
 # new one on the clipboard. An explicit copy or cut, from a menu or a key
 # combination, sets the clipboard as usual and stays until the next selection.
 #
-#   copy-on-select --watch   follow the selection until stopped
-#   copy-on-select --sync    copy the current selection once
+#   copy-on-select --watch [--clear]   follow the selection until stopped
+#   copy-on-select --sync [--clear]    copy the current selection once
+#
+# Prints "copied <characters>" for each copy. --clear empties the selection
+# buffer after each copy, so a middle click has nothing to paste.
 set -uo pipefail
 
 # Seconds the selection must stay unchanged before it is copied, so a drag or
 # Shift+arrows produces one copy at the end and not one per step.
 settle=${COPY_ON_SELECT_SETTLE:-0.3}
 
-# Set to 1 to empty the selection buffer after each copy, so a middle click
-# has nothing to paste. The text stays highlighted in most apps.
-clear=${COPY_ON_SELECT_CLEAR:-0}
+clear=0
+[[ "${2:-}" == "--clear" ]] && clear=1
 
 # Prints a buffer exactly, trailing newlines included. $1: --primary or empty.
 read_buffer() {
@@ -31,15 +33,30 @@ sync() {
   # Nothing selected, or only spaces and line breaks: keep the clipboard.
   [[ $selected =~ [^[:space:]] ]] || return 0
   current=$(read_buffer ""; printf x); current=${current%x}
-  [[ $selected == "$current" ]] || printf %s "$selected" | wl-copy
+  if [[ $selected != "$current" ]]; then
+    printf %s "$selected" | wl-copy
+    echo "copied ${#selected}"
+  fi
   [[ $clear == 1 ]] && wl-copy --primary --clear
   return 0
 }
 
 watch() {
+  local pidfile="${XDG_RUNTIME_DIR:-/tmp}/copy-on-select.pid" old watcher
+  # A watcher left behind by a run that was killed outright.
+  if old=$(cat "$pidfile" 2>/dev/null) && [[ $(cat "/proc/$old/comm" 2>/dev/null) == wl-paste ]]; then
+    kill "$old" 2>/dev/null
+  fi
+
   # wl-paste prints one line per change of the selection.
-  wl-paste --primary --watch echo | while read -r _; do
-    while read -r -t "$settle" _; do :; done
+  exec 3< <(exec wl-paste --primary --watch echo)
+  watcher=$!
+  echo "$watcher" > "$pidfile"
+  trap 'kill "$watcher" 2>/dev/null; rm -f "$pidfile"' EXIT
+  trap 'exit 0' TERM INT HUP
+
+  while read -r -u 3 _; do
+    while read -r -u 3 -t "$settle" _; do :; done
     sync
   done
 }
@@ -48,7 +65,7 @@ case "${1:-}" in
 --watch) watch ;;
 --sync) sync ;;
 *)
-  echo "usage: copy-on-select --watch | --sync" >&2
+  echo "usage: copy-on-select --watch|--sync [--clear]" >&2
   exit 2
   ;;
 esac
